@@ -91,10 +91,16 @@ function len(g){let s=0;for(let i=1;i<g.length;i++){const a=g[i-1],b=g[i];const 
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const map=new maplibregl.Map({container:'map',style:'https://tiles.openfreemap.org/styles/positron',center:[85.33,27.69],zoom:12,minZoom:10,maxZoom:19,dragRotate:false,attributionControl:{compact:true}});
 map.touchZoomRotate.disableRotation();
+const MIRRORS=['https://overpass.private.coffee/api/interpreter','https://overpass-api.de/api/interpreter','https://maps.mail.ru/osm/tools/overpass/api/interpreter'];
+async function overpass(){
+  for(const u of MIRRORS){const ac=new AbortController();const t=setTimeout(()=>ac.abort(),60000);
+    try{const r=await fetch(u,{method:'POST',body:'data='+encodeURIComponent(Q),signal:ac.signal});if(!r.ok)continue;const j=await r.json();if(j.elements&&j.elements.length)return j}catch(e){}finally{clearTimeout(t)}
+    $('load').textContent='Still loading roads from OpenStreetMap (trying another server)…'}
+  throw new Error('all Overpass servers failed');
+}
 async function run(){
-  const [res]=await Promise.all([fetch('https://overpass-api.de/api/interpreter',{method:'POST',body:'data='+encodeURIComponent(Q)}),new Promise(r=>map.once('style.load',r))]);
-  if(!res.ok)throw new Error('Overpass '+res.status);
-  const j=await res.json();const tot={yes:0,no:0,unk:0};const feats=[];const groups=new Map();
+  const styled=new Promise(r=>{if(map.isStyleLoaded())r();else map.once('style.load',r)});
+  const j=await overpass();await styled;const tot={yes:0,no:0,unk:0};const feats=[];const groups=new Map();
   for(const w of j.elements){if(!w.geometry)continue;const s=status(w.tags||{});const L=len(w.geometry);tot[s]+=L;
     const name=(w.tags['name:en']||w.tags.name||'Unnamed '+w.tags.highway.replace('_',' '));
     feats.push({type:'Feature',properties:{id:w.id,s,name,hw:w.tags.highway},geometry:{type:'LineString',coordinates:w.geometry.map(p=>[p.lon,p.lat])}});
