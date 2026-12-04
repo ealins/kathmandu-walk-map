@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Kathmandu Valley Walks</title>
+
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="See which streets you can reach on foot in 5 to 30 minutes anywhere in Kathmandu Valley.">
+<meta property="og:title" content="How far can you walk in Kathmandu Valley?">
+<meta property="og:image" content="thumb.jpg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Mukta:wght@400;600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
+<style>
+/* VOICE everyday tool, civic and warm
+   IDEA a real street map of the valley where your walk spreads like a marigold garland
+   PICTURE MapLibre map (buildings, parks, rivers, hills) with reached streets coloured by minute
+   COLOUR OSM-like paper ground / night slate, ink near-black, marigold to crimson ramp
+   TYPE Mukta 800 + Mukta (Latin and Devanagari)
+   LAYOUT laptop: map fills, panel docked left like a legend; phone: map on top, panel below */
+:root{color-scheme:light dark;--bg:light-dark(#f2efe9,#10141a);--panel:light-dark(#ffffff,#171c24);--ink:light-dark(#16181d,#eef0f3);--mute:light-dark(#5d6169,#9aa1ad);--line:light-dark(#dcd8cf,#2b323d);--chip:light-dark(#f0ede6,#222935);--acc:#e4572e}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Mukta,system-ui,sans-serif;overflow:hidden}
+.app{position:relative;height:100%;display:grid;grid-template-columns:360px minmax(0,1fr)}
+.mapwrap{position:relative;overflow:hidden;background:var(--bg)}
+#map{position:absolute;inset:0}
+.maplibregl-canvas{cursor:crosshair}
+.panel{background:var(--panel);border-right:1px solid var(--line);overflow-y:auto;padding:22px 22px calc(18px + env(safe-area-inset-bottom,0px)) max(22px,env(safe-area-inset-left,0px));display:flex;flex-direction:column;gap:16px;z-index:2}
+h1{font-weight:800;font-size:32px;line-height:1.05;letter-spacing:-.02em;margin:0}
+.ne{color:var(--mute);font-size:15px;margin-top:4px}
+.readout{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.big{font-weight:800;font-size:52px;line-height:1;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 14px;font-size:14px;color:var(--mute)}
+.stats b{display:block;color:var(--ink);font-size:20px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+label.f{display:block;font-weight:600;font-size:14px;margin-bottom:6px}
+select{width:100%;font:16px Mukta,system-ui,sans-serif;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink)}
+.row{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.row span{font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--mute);font-size:14px}
+input[type=range]{width:100%;accent-color:var(--acc);height:28px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips button{font:15px Mukta,system-ui,sans-serif;border:1px solid var(--line);background:var(--chip);color:var(--ink);border-radius:999px;padding:6px 12px;cursor:pointer;min-height:36px}
+.chips button[aria-pressed=true]{background:var(--ink);color:var(--panel);border-color:var(--ink)}
+.chips button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.tog{display:flex;gap:10px;align-items:flex-start;font-size:15px;cursor:pointer;line-height:1.3}
+.tog input{width:18px;height:18px;margin:1px 0 0;accent-color:var(--acc);flex:none}
+.tog small{display:block;color:var(--mute);font-size:13px}
+.legend{height:10px;border-radius:5px;background:linear-gradient(90deg,#ffd23f,#f4a23a,#e4572e,#b3203e,#6b1446)}
+.ticks{display:flex;justify-content:space-between;font-size:13px;color:var(--mute);font-variant-numeric:tabular-nums}
+.credit{font-size:13px;color:var(--mute);border-top:1px solid var(--line);padding-top:12px;line-height:1.45}
+.credit p{margin:0 0 6px}
+.credit a{color:var(--ink)}
+.zoom{position:absolute;right:max(14px,env(safe-area-inset-right,0px));top:max(14px,env(safe-area-inset-top,0px));display:flex;flex-direction:column;gap:6px;z-index:2}
+.zoom button{width:44px;height:44px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font:600 22px Mukta,system-ui,sans-serif;cursor:pointer}
+.load{position:absolute;inset:0;display:grid;place-items:center;background:var(--bg);font-size:16px;color:var(--mute);z-index:3;padding:24px;text-align:center}
+.pin{width:18px;height:18px;border-radius:50%;background:var(--ink);border:3px solid var(--panel);box-shadow:0 1px 4px rgba(0,0,0,.35)}
+.maplibregl-ctrl-attrib{font:12px Mukta,system-ui,sans-serif}
+@media(max-width:700px){
+.app{grid-template-columns:minmax(0,1fr);grid-template-rows:56% minmax(0,1fr)}
+.mapwrap{grid-row:1}
+.panel{grid-row:2;border-right:0;border-top:1px solid var(--line);padding:14px max(16px,env(safe-area-inset-left,0px)) calc(16px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));gap:12px}
+h1{font-size:24px}.big{font-size:38px}.ne{display:none}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="panel">
+    <div>
+      <h1>How far can you walk in Kathmandu Valley?</h1>
+      <div class="ne">काठमाडौं उपत्यकामा पैदल कति टाढा पुगिन्छ?</div>
+    </div>
+    <div>
+      <div class="readout"><span class="big" id="bigT">15 min</span><span id="who" style="color:var(--mute)">average walker</span></div>
+      <div class="stats" style="margin-top:10px">
+        <div><b id="sKm">–</b>of streets reached</div>
+        <div><b id="sFar">–</b>furthest, straight line</div>
+      </div>
+      <div id="sNote" style="font-size:13px;color:var(--mute);margin-top:6px"></div>
+    </div>
+    <div>
+      <label class="f" for="place">Start from</label>
+      <select id="place"></select>
+      <div style="font-size:13px;color:var(--mute);margin-top:4px">or tap anywhere on the map</div>
+    </div>
+    <div>
+      <div class="row"><label class="f" for="t">Time</label><span id="tV">15 min</span></div>
+      <input id="t" type="range" min="5" max="30" step="1" value="15">
+    </div>
+    <div>
+      <label class="f">Who is walking</label>
+      <div class="chips" id="pers"></div>
+      <div class="row" style="margin-top:8px"><label class="f" for="v" style="margin:0">Speed</label><span id="vV"></span></div>
+      <input id="v" type="range" min="0.6" max="1.8" step="0.05" value="1.4">
+    </div>
+    <label class="tog"><input type="checkbox" id="hills" checked><span>Hills slow you down<small>Uphill and steep downhill cost time, from 30 m elevation data</small></span></label>
+    <label class="tog"><input type="checkbox" id="stairs" checked><span>Can use stairs<small>Off removes every stepped street and path</small></span></label>
+    <label class="tog"><input type="checkbox" id="cross"><span>Wait to cross big roads<small>Adds 45 s each time you cross a highway, Ring Road or main road</small></span></label>
+    <div>
+      <div class="legend"></div>
+      <div class="ticks" id="ticks"></div>
+    </div>
+    <div class="credit">
+      <p>Idea from <a href="https://fifteen-minutes.pages.dev">Fifteen Minutes</a>, Milan Janosov's walking map of Budapest (<a href="https://milanjanosov.substack.com/p/how-far-can-you-really-walk-in-15">his write-up</a>). This Kathmandu version is a separate build with its own code.</p>
+      <p>Base map: <a href="https://openfreemap.org">OpenFreeMap</a>, © <a href="https://www.openmaptiles.org/">OpenMapTiles</a>, data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors. Walking network: OpenStreetMap via <a href="https://overturemaps.org">Overture Maps</a> (ODbL). Drawn with the open-source <a href="https://maplibre.org">MapLibre GL JS</a>. Elevation: Copernicus DEM GLO-30 © DLR e.V. 2010–2014 and © Airbus 2014–2018, provided under COPERNICUS by the EU and ESA.</p>
+      <p>A model of streets, not of people: footpath quality, traffic, crowds, weather and safety are not included. Routing runs in your browser.</p>
+    </div>
+  </aside>
+  <div class="mapwrap">
+    <div id="map"></div>
+    <div class="zoom"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button></div>
+    <div class="load" id="load">Loading Kathmandu Valley map…</div>
+  </div>
+</div>
+<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const PLACES=[
+ ['tundikhel','Tundikhel, Kathmandu',27.7070,85.3150],
+ ['thamel','Thamel',27.7154,85.3123],
+ ['basantapur','Basantapur Durbar Square',27.7043,85.3070],
+ ['patan','Patan Durbar Square',27.6727,85.3252],
+ ['bhaktapur','Bhaktapur Durbar Square',27.6721,85.4278],
+ ['boudha','Boudhanath',27.7215,85.3620],
+ ['swayambhu','Swayambhunath',27.7148,85.2903],
+ ['pashupati','Pashupatinath',27.7104,85.3487],
+ ['kirtipur','Kirtipur',27.6786,85.2776],
+ ['thimi','Madhyapur Thimi',27.6812,85.3876],
+ ['budhanilkantha','Budhanilkantha',27.7650,85.3653],
+ ['koteshwor','Koteshwor',27.6787,85.3492]];
+const PERS=[['Average',1.4,1],['Child',1.0,1],['Carrying a load',1.1,1],['Older adult',0.9,1],['Wheelchair',1.0,0]];
+const RAMP=['#ffd23f','#f4a23a','#e4572e','#b3203e','#6b1446'];
+const st={t:15,v:1.4,p:0,hills:true,stairs:true,cross:false,start:null};
+let M,G,adj,adjE,dist,comp,mainC,grid,map,pin,TI,TB,isoFC={type:'FeatureCollection',features:[]};
+
+const isDark=()=>{const t=document.documentElement.dataset.theme;return t==='dark'||(t!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches)};
+
+function b64bytes(txt){const bin=atob(txt.trim());const u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return u}
+async function getText(url,label,share,base){const res=await fetch(url);if(!res.ok)throw new Error(url+' '+res.status);const total=+res.headers.get('Content-Length')||0;const rd=res.body.getReader();const parts=[];let got=0;
+  for(;;){const {done,value}=await rd.read();if(done)break;parts.push(value);got+=value.length;$('load').textContent='Loading Kathmandu Valley '+label+'… '+(total?Math.min(99,Math.round(base+share*got/total)):Math.round(got/1e6))+(total?'%':' MB')}
+  const all=new Uint8Array(got);let o=0;for(const p of parts){all.set(p,o);o+=p.length}return new TextDecoder().decode(all)}
+
+async function gunzip(u){const ds=new Blob([u]).stream().pipeThrough(new DecompressionStream('gzip'));return new Uint8Array(await new Response(ds).arrayBuffer())}
+async function getBytes(url){const res=await fetch(url);if(!res.ok)throw new Error(url+' '+res.status);const total=+res.headers.get('Content-Length')||0;const rd=res.body.getReader();const parts=[];let got=0;
+  for(;;){const {done,value}=await rd.read();if(done)break;parts.push(value);got+=value.length;$('load').textContent='Loading Kathmandu Valley streets… '+(total?Math.min(99,Math.round(got/total*100))+'%':(got/1e6).toFixed(1)+' MB')}
+  const all=new Uint8Array(got);let o=0;for(const p of parts){all.set(p,o);o+=p.length}return all}
+async function load(){
+  if(!window.maplibregl)throw new Error('map library missing');
+  M=await (await fetch('meta.json')).json();
+  const h=location.hash.slice(1);const pi=Math.max(0,PLACES.findIndex(p=>p[0]===h));
+  map=new maplibregl.Map({container:'map',style:'https://tiles.openfreemap.org/styles/liberty',center:[PLACES[pi][3],PLACES[pi][2]],zoom:14.3,minZoom:10,maxZoom:19,maxBounds:[[M.bbox[0]-.08,M.bbox[1]-.08],[M.bbox[2]+.08,M.bbox[3]+.08]],attributionControl:{compact:true,customAttribution:'Walk routes: © OpenStreetMap contributors via Overture Maps · Copernicus DEM'},dragRotate:false,pitchWithRotate:false});
+  map.touchZoomRotate.disableRotation();
+  const mapReady=new Promise(r=>map.once('load',r));
+  parse((await gunzip(await getBytes('graph.bin.gz'))).buffer);
+  await mapReady;
+  const firstSymbol=(map.getStyle().layers.find(l=>l.type==='symbol')||{}).id;
+  const w=(a,b)=>['interpolate',['exponential',1.6],['zoom'],11,a,18,b];
+  map.addSource('iso',{type:'geojson',data:isoFC});
+  map.addLayer({id:'isoc',type:'line',source:'iso',layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':'#ffffff','line-width':w(2.6,13),'line-opacity':.85}},firstSymbol);
+  map.addLayer({id:'iso',type:'line',source:'iso',layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':['match',['get','b'],0,RAMP[0],1,RAMP[1],2,RAMP[2],3,RAMP[3],RAMP[4]],'line-width':w(1.6,8),'line-opacity':.9}},firstSymbol);
+  const el=document.createElement('div');el.className='pin';pin=new maplibregl.Marker({element:el});
+  map.on('click',e=>{$('place').value='-1';setStart(proj(e.lngLat.lat,e.lngLat.lng),false)});
+  $('load').hidden=true;$('place').value=String(pi);setStart(proj(PLACES[pi][2],PLACES[pi][3]),true);
+}
+function proj(lat,lon){return [(lon-M.lon0)*M.kx,(lat-M.lat0)*M.ky]}
+const unproj=(x,y)=>[+(x/M.kx+M.lon0).toFixed(6),+(y/M.ky+M.lat0).toFixed(6)];
+function parse(b){
+  const h=new Uint32Array(b,0,4);const nN=h[0],nE=h[1],nG=h[2];let o=16;
+  const f32=n=>{const a=new Float32Array(b.slice(o,o+n*4));o+=n*4;return a};
+  const u32=n=>{const a=new Uint32Array(b.slice(o,o+n*4));o+=n*4;return a};
+  const xy=f32(nN*2),eu=u32(nE),ev=u32(nE),len=f32(nE),fw=f32(nE),bw=f32(nE),goff=u32(nE+1),gp=f32(nG*2);
+  const cls=new Uint8Array(b.slice(o,o+nE));o+=nE;const maj=new Uint8Array(b.slice(o,o+nN));
+  G={nN,nE,xy,eu,ev,len,fw,bw,goff,gp,cls,maj};
+  const deg=new Uint32Array(nN+1);for(let e=0;e<nE;e++){deg[eu[e]+1]++;deg[ev[e]+1]++}
+  for(let i=0;i<nN;i++)deg[i+1]+=deg[i];
+  adj=deg;adjE=new Int32Array(nE*2);const fill=deg.slice(0,nN);
+  for(let e=0;e<nE;e++){adjE[fill[eu[e]]++]=e+1;adjE[fill[ev[e]]++]=-(e+1)}
+  comp=new Int32Array(nN).fill(-1);const cnt=[];const q=new Int32Array(nN);
+  for(let s=0;s<nN;s++){if(comp[s]>=0)continue;const c=cnt.length;let qh=0,qt=0;q[qt++]=s;comp[s]=c;let k=0;
+    while(qh<qt){const n=q[qh++];k++;for(let j=adj[n];j<adj[n+1];j++){const a=adjE[j];const e=Math.abs(a)-1;const m=a>0?ev[e]:eu[e];if(comp[m]<0){comp[m]=c;q[qt++]=m}}}cnt.push(k)}
+  mainC=cnt.indexOf(Math.max(...cnt));
+  grid=new Map();for(let i=0;i<nN;i++){if(comp[i]!==mainC)continue;const k=Math.floor(xy[2*i]/200)+','+Math.floor(xy[2*i+1]/200);(grid.get(k)||grid.set(k,[]).get(k)).push(i)}
+  dist=new Float64Array(nN);
+}
+function edgePts(e){const {xy,eu,ev,goff,gp}=G;const p=[xy[2*eu[e]],xy[2*eu[e]+1]];for(let i=goff[e];i<goff[e+1];i++)p.push(gp[2*i],gp[2*i+1]);p.push(xy[2*ev[e]],xy[2*ev[e]+1]);return p}
+function edgeCoords(e,a,b){
+  const p=edgePts(e);const out=[];
+  if(a<=0&&b>=1){for(let i=0;i<p.length;i+=2)out.push(unproj(p[i],p[i+1]));return out}
+  const L=[0];for(let i=2;i<p.length;i+=2)L.push(L[L.length-1]+Math.hypot(p[i]-p[i-2],p[i+1]-p[i-1]));
+  const T=L[L.length-1],da=a*T,db=b*T;
+  const at=d=>{let i=1;while(i<L.length-1&&L[i]<d)i++;const f=(d-L[i-1])/((L[i]-L[i-1])||1);return unproj(p[2*i-2]+(p[2*i]-p[2*i-2])*f,p[2*i-1]+(p[2*i+1]-p[2*i-1])*f)};
+  out.push(at(da));for(let i=1;i<L.length;i++){if(L[i]>da&&L[i]<db)out.push(unproj(p[2*i],p[2*i+1]))}out.push(at(db));return out;
+}
+function nearest(x,y){
+  let best=-1,bd=Infinity;const cx=Math.floor(x/200),cy=Math.floor(y/200);
+  for(let r=1;r<8&&best<0;r++)for(let i=cx-r;i<=cx+r;i++)for(let j=cy-r;j<=cy+r;j++){const a=grid.get(i+','+j);if(!a)continue;for(const n of a){const d=(G.xy[2*n]-x)**2+(G.xy[2*n+1]-y)**2;if(d<bd){bd=d;best=n}}}
+  return best;
+}
+function edgeTime(e,fwd){const c=G.cls[e];if(c===6&&!st.stairs)return Infinity;let L=st.hills?(fwd?G.fw[e]:G.bw[e]):G.len[e];if(c===6)L*=1.6;return L/st.v}
+let animId=0;
+function run(){
+  if(st.start==null||!map)return;
+  const T=st.t*60,n=G.nN;dist.fill(Infinity);const via=new Uint8Array(n);
+  const hk=new Float64Array(n*4+16),hn=new Int32Array(n*4+16);let hs=0;
+  const push=(k,v)=>{let i=hs++;while(i>0){const p=(i-1)>>1;if(hk[p]<=k)break;hk[i]=hk[p];hn[i]=hn[p];i=p}hk[i]=k;hn[i]=v};
+  const pop=()=>{const v=hn[0],k=hk[--hs],x=hn[hs];let i=0;for(;;){let c=2*i+1;if(c>=hs)break;if(c+1<hs&&hk[c+1]<hk[c])c++;if(hk[c]>=k)break;hk[i]=hk[c];hn[i]=hn[c];i=c}hk[i]=k;hn[i]=x;return v};
+  dist[st.start]=0;push(0,st.start);
+  while(hs){const k=hk[0],u=pop();if(k>dist[u])continue;
+    for(let j=adj[u];j<adj[u+1];j++){const a=adjE[j],e=Math.abs(a)-1,f=a>0,m=f?G.ev[e]:G.eu[e];
+      let w=edgeTime(e,f);if(w===Infinity)continue;const major=G.cls[e]<=1;
+      if(st.cross&&G.maj[u]&&!major&&via[u]===2)w+=45;
+      const d=k+w;if(d<dist[m]&&d<=T*1.5){dist[m]=d;via[m]=major?1:2;push(d,m)}}}
+  const B=5,feats=[];let km=0,far=0;const sx=G.xy[2*st.start],sy=G.xy[2*st.start+1];
+  for(let e=0;e<G.nE;e++){const u=G.eu[e],v=G.ev[e],du=dist[u],dv=dist[v];if(du>T&&dv>T)continue;
+    const tf=edgeTime(e,true),tb=edgeTime(e,false);if(tf===Infinity)continue;
+    const a=du<T?Math.min(1,(T-du)/tf):0,b=dv<T?Math.min(1,(T-dv)/tb):0;const mid=Math.min(du+tf/2,dv+tb/2,T);
+    const bi=Math.min(B-1,Math.floor(mid/T*B));const add=c=>feats.push({type:'Feature',properties:{b:bi},geometry:{type:'LineString',coordinates:c}});
+    if(a+b>=1){add(edgeCoords(e,0,1));km+=G.len[e]}else{if(a>0)add(edgeCoords(e,0,a));if(b>0)add(edgeCoords(e,1-b,1));km+=(a+b)*G.len[e]}}
+  const sec=new Float64Array(16);
+  for(let i=0;i<n;i++)if(dist[i]<=T){const dx=G.xy[2*i]-sx,dy=G.xy[2*i+1]-sy,d=Math.hypot(dx,dy);if(d>far)far=d;const k=((Math.round(Math.atan2(dy,dx)/(Math.PI/8))%16)+16)%16;if(d>sec[k])sec[k]=d}
+  const avg=sec.reduce((p,q)=>p+q,0)/16,circ=st.v*T;
+  $('sKm').textContent=(km/1000).toFixed(1)+' km';$('sFar').textContent=far>=1000?(far/1000).toFixed(2)+' km':Math.round(far)+' m';
+  $('sNote').textContent='Averaged over 16 directions you get '+(avg/1000).toFixed(2)+' km away. A simple circle would say '+(circ/1000).toFixed(2)+' km.';
+  $('bigT').textContent=st.t+' min';$('ticks').innerHTML=[0,1,2,3].map(i=>'<span>'+Math.round(st.t*i/3)+(i===3?' min':'')+'</span>').join('');
+  isoFC={type:'FeatureCollection',features:feats};map.getSource('iso').setData(isoFC);
+  pin.setLngLat(unproj(sx,sy)).addTo(map);
+  const id=++animId;
+  if(!matchMedia('(prefers-reduced-motion: reduce)').matches){const t0=performance.now();const step=now=>{if(id!==animId)return;const k=Math.min(B,Math.ceil((now-t0)/700*B));const f=['<',['get','b'],k];map.setFilter('iso',f);map.setFilter('isoc',f);if(k<B)requestAnimationFrame(step)};requestAnimationFrame(step)}
+  else{map.setFilter('iso',null);map.setFilter('isoc',null)}
+}
+function setStart([x,y],recenter){const n=nearest(x,y);if(n<0)return;st.start=n;
+  if(recenter){const r=st.v*st.t*60*1.1;const [lo,la]=unproj(G.xy[2*n],G.xy[2*n+1]);const dLo=r/M.kx,dLa=r/M.ky;map.fitBounds([[lo-dLo,la-dLa],[lo+dLo,la+dLa]],{padding:20,duration:0})}
+  run()}
+function ui(){
+  $('place').innerHTML=PLACES.map((p,i)=>`<option value="${i}">${p[1]}</option>`).join('')+'<option value="-1" hidden>Point on the map</option>';
+  $('place').onchange=e=>{const i=+e.target.value;if(i<0)return;const p=PLACES[i];try{history.replaceState(null,'','#'+p[0])}catch(_){}setStart(proj(p[2],p[3]),true)};
+  $('pers').innerHTML=PERS.map((p,i)=>`<button type="button" aria-pressed="${i===0}" data-i="${i}">${p[0]}</button>`).join('');
+  $('pers').onclick=e=>{const b=e.target.closest('button');if(!b)return;const p=PERS[+b.dataset.i];st.p=+b.dataset.i;st.v=p[1];$('v').value=p[1];st.stairs=!!p[2];$('stairs').checked=st.stairs;sync();run()};
+  $('t').oninput=e=>{st.t=+e.target.value;sync();run()};
+  $('v').oninput=e=>{st.v=+e.target.value;st.p=-1;sync();run()};
+  $('hills').onchange=e=>{st.hills=e.target.checked;run()};$('stairs').onchange=e=>{st.stairs=e.target.checked;run()};$('cross').onchange=e=>{st.cross=e.target.checked;run()};
+  $('zin').onclick=()=>map&&map.zoomIn();$('zout').onclick=()=>map&&map.zoomOut();
+  sync();
+}
+function sync(){$('tV').textContent=st.t+' min';$('vV').textContent=st.v.toFixed(2)+' m/s · '+(st.v*3.6).toFixed(1)+' km/h';
+  document.querySelectorAll('#pers button').forEach((b,i)=>b.setAttribute('aria-pressed',String(i===st.p)));$('who').textContent=st.p>=0?PERS[st.p][0].toLowerCase()+(st.p===0?' walker':''):'custom speed'}
+ui();load().catch(err=>{$('load').textContent='Could not load the map. Please reload the page.';console.error(err)});
+}
+</script>
+
+</body>
+</html>
