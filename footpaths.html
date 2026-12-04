@@ -101,13 +101,15 @@ async function overpass(){
 async function run(){
   const styled=new Promise(r=>{if(map.isStyleLoaded())r();else map.once('style.load',r)});
   const j=await overpass();await styled;const tot={yes:0,no:0,unk:0};const feats=[];const groups=new Map();
-  for(const w of j.elements){if(!w.geometry)continue;const s=status(w.tags||{});const L=len(w.geometry);tot[s]+=L;
+  let conf={};try{const cr=await fetch('confirmed.json');if(cr.ok)conf=await cr.json()}catch(e){}
+  let nconf=0;
+  for(const w of j.elements){if(!w.geometry)continue;let s=status(w.tags||{});let c=0;const o=conf[w.id];if(s==='unk'&&(o==='yes'||o==='no')){s=o;c=1;nconf++}const L=len(w.geometry);tot[s]+=L;
     const name=(w.tags['name:en']||w.tags.name||'Unnamed '+w.tags.highway.replace('_',' '));
-    feats.push({type:'Feature',properties:{id:w.id,s,name,hw:w.tags.highway},geometry:{type:'LineString',coordinates:w.geometry.map(p=>[p.lon,p.lat])}});
+    feats.push({type:'Feature',properties:{id:w.id,s,c,name,hw:w.tags.highway},geometry:{type:'LineString',coordinates:w.geometry.map(p=>[p.lon,p.lat])}});
     if(s==='unk'){const g=groups.get(name)||{name,L:0,id:w.id,c:w.geometry[Math.floor(w.geometry.length/2)]};g.L+=L;groups.set(name,g)}}
   const T=tot.yes+tot.no+tot.unk,km=m=>(m/1000).toFixed(0)+' km',pc=m=>Math.round(m/T*100)+'%';
   $('kYes').textContent=km(tot.yes);$('kNo').textContent=km(tot.no);$('kUnk').textContent=km(tot.unk);
-  $('kTot').textContent=`${km(T)} of main road in ${j.elements.length.toLocaleString()} sections: ${pc(tot.yes+tot.no)} checked, ${pc(tot.unk)} still unknown.`;
+  $('kTot').textContent=`${km(T)} of main road in ${j.elements.length.toLocaleString()} sections: ${pc(tot.yes+tot.no)} checked, ${pc(tot.unk)} still unknown.`+(nconf?` Includes ${nconf} sections checked from street photos but not yet added to OpenStreetMap.`:'');
   $('bar').innerHTML=[['yes','var(--yes)'],['no','var(--no)'],['unk','var(--unk)']].map(([k,c])=>`<i style="width:${tot[k]/T*100}%;background:${c}"></i>`).join('');
   const top=[...groups.values()].filter(g=>!g.name.startsWith('Unnamed')).sort((a,b)=>b.L-a.L).slice(0,10);
   $('todo').innerHTML=top.map((g,i)=>`<li><button data-i="${i}">${esc(g.name)}</button> <span>${(g.L/1000).toFixed(1)} km</span></li>`).join('');
@@ -117,7 +119,7 @@ async function run(){
   map.addLayer({id:'r',type:'line',source:'r',layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':['match',['get','s'],'yes','#1a9850','no','#d73027','#9a8fa6'],'line-width':w}});
   map.addLayer({id:'rh',type:'line',source:'r',paint:{'line-color':'#000','line-opacity':0,'line-width':['interpolate',['linear'],['zoom'],10,10,18,24]}});
   map.on('mouseenter','rh',()=>map.getCanvas().style.cursor='pointer');map.on('mouseleave','rh',()=>map.getCanvas().style.cursor='');
-  map.on('click','rh',e=>{const p=e.features[0].properties;const lab={yes:'Has a footpath',no:'No footpath',unk:'Unknown: not recorded yet'}[p.s];
+  map.on('click','rh',e=>{const p=e.features[0].properties;let lab={yes:'Has a footpath',no:'No footpath',unk:'Unknown: not recorded yet'}[p.s];if(+p.c)lab+=' (checked from street photos by a local reviewer; not in OpenStreetMap yet, please add it)';
     const c=e.lngLat;new maplibregl.Popup().setLngLat(c).setHTML(`<b>${esc(p.name)}</b><br>${lab}<br><a href="https://www.openstreetmap.org/edit?editor=id&way=${+p.id}" target="_blank" rel="noopener">Edit on OpenStreetMap</a><a href="https://www.openstreetmap.org/way/${+p.id}" target="_blank" rel="noopener">View</a>`).addTo(map)});
   $('load').hidden=true;
 }
