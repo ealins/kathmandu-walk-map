@@ -157,6 +157,9 @@ async function load(){
   const mapReady=new Promise(r=>map.once('load',r));
   parse((await gunzip(await getBytes('graph.bin.gz'))).buffer);
   await mapReady;
+  window.walkMap=map;
+  for(const l of map.getStyle().layers){if(l.type==='fill-extrusion')map.setLayoutProperty(l.id,'visibility','none');if(l.type==='fill'&&/building/.test(l.id))map.setLayerZoomRange(l.id,l.minzoom||13,24)}
+  map.on('styleimagemissing',e=>{const c=document.createElement('canvas');c.width=c.height=12;const x=c.getContext('2d');x.fillStyle='#7d6f62';x.beginPath();x.arc(6,6,4,0,7);x.fill();if(!map.hasImage(e.id))map.addImage(e.id,x.getImageData(0,0,12,12))});
   const firstSymbol=(map.getStyle().layers.find(l=>l.type==='symbol')||{}).id;
   const w=(a,b)=>['interpolate',['exponential',1.6],['zoom'],11,a,18,b];
   map.addSource('iso',{type:'geojson',data:isoFC});
@@ -233,7 +236,7 @@ function run(){
   else{map.setFilter('iso',null);map.setFilter('isoc',null)}
 }
 function setStart([x,y],recenter){const n=nearest(x,y);if(n<0)return;st.start=n;
-  if(recenter){const r=st.v*st.t*60*1.1;const [lo,la]=unproj(G.xy[2*n],G.xy[2*n+1]);const dLo=r/M.kx,dLa=r/M.ky;map.fitBounds([[lo-dLo,la-dLa],[lo+dLo,la+dLa]],{padding:20,duration:0})}
+  if(recenter){const r=st.v*st.t*60*1.1;const [lo,la]=unproj(G.xy[2*n],G.xy[2*n+1]);const dLo=r/M.kx,dLa=r/M.ky;const cam=map.cameraForBounds([[lo-dLo,la-dLa],[lo+dLo,la+dLa]],{padding:20});map.jumpTo({center:[lo,la],zoom:cam?cam.zoom:14.5,pitch:0,bearing:0})}
   run()}
 function ui(){
   $('place').innerHTML=PLACES.map((p,i)=>`<option value="${i}">${p[1]}</option>`).join('')+'<option value="-1" hidden>Point on the map</option>';
