@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Kathmandu Footpath Check</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="Which main roads in Kathmandu Valley have a footpath? A live checklist from OpenStreetMap, for anyone who wants to help map them.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Mukta:wght@400;600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f2efe9,#10141a);--panel:light-dark(#ffffff,#171c24);--ink:light-dark(#16181d,#eef0f3);--mute:light-dark(#5d6169,#9aa1ad);--line:light-dark(#dcd8cf,#2b323d);--yes:#1a9850;--no:#d73027;--unk:#9a8fa6;--acc:#e4572e}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Mukta,system-ui,sans-serif;overflow:hidden}
+.app{height:100%;display:grid;grid-template-columns:380px minmax(0,1fr)}
+.panel{background:var(--panel);border-right:1px solid var(--line);overflow-y:auto;padding:22px;display:flex;flex-direction:column;gap:16px}
+h1{font-weight:800;font-size:30px;line-height:1.05;letter-spacing:-.02em;margin:0}
+p{margin:0}
+.mute{color:var(--mute);font-size:14px}
+.bar{display:flex;height:14px;border-radius:7px;overflow:hidden;background:var(--line)}
+.bar i{display:block;height:100%}
+.keys{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;font-size:14px;color:var(--mute)}
+.keys b{display:block;font-size:22px;color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:middle}
+h2{font-size:17px;margin:0 0 6px}
+ol{margin:0;padding-left:22px;font-size:15px}
+ol li{margin:3px 0}
+ol button{all:unset;cursor:pointer;color:var(--ink);text-decoration:underline;text-decoration-color:var(--line)}
+ol span{color:var(--mute);font-size:13px;white-space:nowrap}
+.how{font-size:14px;color:var(--mute);border-top:1px solid var(--line);padding-top:12px}
+.how ol{font-size:14px}
+a{color:var(--ink)}
+.mapwrap{position:relative}
+#map{position:absolute;inset:0}
+.load{position:absolute;inset:0;display:grid;place-items:center;background:var(--bg);color:var(--mute);z-index:3;text-align:center;padding:24px}
+.maplibregl-popup-content{font:15px/1.4 Mukta,system-ui,sans-serif;color:#16181d;padding:12px 14px}
+.maplibregl-popup-content a{display:inline-block;margin-top:6px;margin-right:10px;font-weight:600;color:#c2410c}
+@media(max-width:700px){.app{grid-template-columns:minmax(0,1fr);grid-template-rows:55% minmax(0,1fr)}.mapwrap{grid-row:1}.panel{grid-row:2;border-right:0;border-top:1px solid var(--line);padding:14px 16px}h1{font-size:24px}}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="panel">
+    <div>
+      <h1>Which Kathmandu roads have a footpath?</h1>
+      <p class="mute" style="margin-top:6px">Main roads in Kathmandu Valley, read live from OpenStreetMap. Grey roads are unknown: nobody has recorded yet whether they have a footpath.</p>
+    </div>
+    <div>
+      <div class="bar" id="bar"></div>
+      <div class="keys" style="margin-top:10px">
+        <div><span class="dot" style="background:var(--yes)"></span>Footpath<b id="kYes">–</b></div>
+        <div><span class="dot" style="background:var(--no)"></span>No footpath<b id="kNo">–</b></div>
+        <div><span class="dot" style="background:var(--unk)"></span>Unknown<b id="kUnk">–</b></div>
+      </div>
+      <p class="mute" id="kTot" style="margin-top:6px"></p>
+    </div>
+    <div>
+      <h2>Longest unknown roads</h2>
+      <ol id="todo"></ol>
+    </div>
+    <div class="how">
+      <h2 style="color:var(--ink)">How to help</h2>
+      <ol>
+        <li>Click a grey road on the map, then <b>Edit on OpenStreetMap</b> (free account needed).</li>
+        <li>Look at the satellite view, or what you know from walking it. In the road's tags, add <code>sidewalk</code> = <code>both</code>, <code>left</code>, <code>right</code> or <code>no</code>.</li>
+        <li>Save with a note like "Added footpath info". This map updates within a few minutes.</li>
+      </ol>
+      <p style="margin-top:8px">On the street, the free <a href="https://streetcomplete.app">StreetComplete</a> app asks the same question as you walk. Part of the <a href="./">Kathmandu Valley Walks</a> project.</p>
+      <p style="margin-top:8px">Data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors via the <a href="https://overpass-api.de">Overpass API</a>. Base map <a href="https://openfreemap.org">OpenFreeMap</a>, © OpenMapTiles.</p>
+    </div>
+  </aside>
+  <div class="mapwrap"><div id="map"></div><div class="load" id="load">Loading main roads from OpenStreetMap…</div></div>
+</div>
+<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const BBOX=[27.58,85.20,27.80,85.52];
+const Q=`[out:json][timeout:120];way[highway~"^(trunk|primary|secondary|tertiary)(_link)?$"](${BBOX.join(',')});out tags geom;`;
+const YES=new Set(['both','left','right','separate','yes']),NO=new Set(['no','none']);
+function status(t){
+  const v=t.sidewalk;if(v){if(YES.has(v))return 'yes';if(NO.has(v))return 'no'}
+  const b=t['sidewalk:both'],l=t['sidewalk:left'],r=t['sidewalk:right'];
+  if([b,l,r].some(x=>x&&(x==='yes'||x==='separate')))return 'yes';
+  if(b&&NO.has(b))return 'no';if(l&&r&&NO.has(l)&&NO.has(r))return 'no';
+  return 'unk';
+}
+function len(g){let s=0;for(let i=1;i<g.length;i++){const a=g[i-1],b=g[i];const dx=(b.lon-a.lon)*Math.cos(a.lat*Math.PI/180)*111320,dy=(b.lat-a.lat)*110574;s+=Math.hypot(dx,dy)}return s}
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const map=new maplibregl.Map({container:'map',style:'https://tiles.openfreemap.org/styles/positron',center:[85.33,27.69],zoom:12,minZoom:10,maxZoom:19,dragRotate:false,attributionControl:{compact:true}});
+map.touchZoomRotate.disableRotation();
+async function run(){
+  const [res]=await Promise.all([fetch('https://overpass-api.de/api/interpreter',{method:'POST',body:'data='+encodeURIComponent(Q)}),new Promise(r=>map.once('style.load',r))]);
+  if(!res.ok)throw new Error('Overpass '+res.status);
+  const j=await res.json();const tot={yes:0,no:0,unk:0};const feats=[];const groups=new Map();
+  for(const w of j.elements){if(!w.geometry)continue;const s=status(w.tags||{});const L=len(w.geometry);tot[s]+=L;
+    const name=(w.tags['name:en']||w.tags.name||'Unnamed '+w.tags.highway.replace('_',' '));
+    feats.push({type:'Feature',properties:{id:w.id,s,name,hw:w.tags.highway},geometry:{type:'LineString',coordinates:w.geometry.map(p=>[p.lon,p.lat])}});
+    if(s==='unk'){const g=groups.get(name)||{name,L:0,id:w.id,c:w.geometry[Math.floor(w.geometry.length/2)]};g.L+=L;groups.set(name,g)}}
+  const T=tot.yes+tot.no+tot.unk,km=m=>(m/1000).toFixed(0)+' km',pc=m=>Math.round(m/T*100)+'%';
+  $('kYes').textContent=km(tot.yes);$('kNo').textContent=km(tot.no);$('kUnk').textContent=km(tot.unk);
+  $('kTot').textContent=`${km(T)} of main road in ${j.elements.length.toLocaleString()} sections: ${pc(tot.yes+tot.no)} checked, ${pc(tot.unk)} still unknown.`;
+  $('bar').innerHTML=[['yes','var(--yes)'],['no','var(--no)'],['unk','var(--unk)']].map(([k,c])=>`<i style="width:${tot[k]/T*100}%;background:${c}"></i>`).join('');
+  const top=[...groups.values()].filter(g=>!g.name.startsWith('Unnamed')).sort((a,b)=>b.L-a.L).slice(0,10);
+  $('todo').innerHTML=top.map((g,i)=>`<li><button data-i="${i}">${esc(g.name)}</button> <span>${(g.L/1000).toFixed(1)} km</span></li>`).join('');
+  $('todo').onclick=e=>{const b=e.target.closest('button');if(!b)return;const g=top[+b.dataset.i];map.flyTo({center:[g.c.lon,g.c.lat],zoom:16})};
+  map.addSource('r',{type:'geojson',data:{type:'FeatureCollection',features:feats}});
+  const w=['interpolate',['exponential',1.5],['zoom'],10,1.5,18,10];
+  map.addLayer({id:'r',type:'line',source:'r',layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':['match',['get','s'],'yes','#1a9850','no','#d73027','#9a8fa6'],'line-width':w}});
+  map.addLayer({id:'rh',type:'line',source:'r',paint:{'line-color':'#000','line-opacity':0,'line-width':['interpolate',['linear'],['zoom'],10,10,18,24]}});
+  map.on('mouseenter','rh',()=>map.getCanvas().style.cursor='pointer');map.on('mouseleave','rh',()=>map.getCanvas().style.cursor='');
+  map.on('click','rh',e=>{const p=e.features[0].properties;const lab={yes:'Has a footpath',no:'No footpath',unk:'Unknown: not recorded yet'}[p.s];
+    const c=e.lngLat;new maplibregl.Popup().setLngLat(c).setHTML(`<b>${esc(p.name)}</b><br>${lab}<br><a href="https://www.openstreetmap.org/edit?editor=id&way=${+p.id}" target="_blank" rel="noopener">Edit on OpenStreetMap</a><a href="https://www.openstreetmap.org/way/${+p.id}" target="_blank" rel="noopener">View</a>`).addTo(map)});
+  $('load').hidden=true;
+}
+run().catch(e=>{$('load').textContent='Could not load roads from OpenStreetMap right now. Please reload in a minute.';console.error(e)});
+}
+</script>
+</body>
+</html>
