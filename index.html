@@ -154,7 +154,7 @@ async function load(){
   const h=location.hash.slice(1);const pi=Math.max(0,PLACES.findIndex(p=>p[0]===h));
   map=new maplibregl.Map({container:'map',style:'https://tiles.openfreemap.org/styles/liberty',center:[PLACES[pi][3],PLACES[pi][2]],zoom:14.3,minZoom:10,maxZoom:19,maxBounds:[[M.bbox[0]-.08,M.bbox[1]-.08],[M.bbox[2]+.08,M.bbox[3]+.08]],attributionControl:{compact:true,customAttribution:'Walk routes: © OpenStreetMap contributors via Overture Maps · Copernicus DEM'},dragRotate:false,pitchWithRotate:false});
   map.touchZoomRotate.disableRotation();
-  const mapReady=new Promise(r=>map.once('load',r));
+  const mapReady=new Promise(r=>map.once('style.load',r));
   parse((await gunzip(await getBytes('graph.bin.gz'))).buffer);
   await mapReady;
   window.walkMap=map;
@@ -163,8 +163,8 @@ async function load(){
   const firstSymbol=(map.getStyle().layers.find(l=>l.type==='symbol')||{}).id;
   const w=(a,b)=>['interpolate',['exponential',1.6],['zoom'],11,a,18,b];
   map.addSource('iso',{type:'geojson',data:isoFC});
-  map.addLayer({id:'isoc',type:'line',source:'iso',layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':'#ffffff','line-width':w(2.6,13),'line-opacity':.85}},firstSymbol);
-  map.addLayer({id:'iso',type:'line',source:'iso',layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':['match',['get','b'],0,RAMP[0],1,RAMP[1],2,RAMP[2],3,RAMP[3],RAMP[4]],'line-width':w(1.6,8),'line-opacity':.9}},firstSymbol);
+  map.addLayer({id:'isoc',type:'line',source:'iso',layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':'#ffffff','line-width':w(3.6,14),'line-opacity':.85}},firstSymbol);
+  map.addLayer({id:'iso',type:'line',source:'iso',layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':['match',['get','b'],0,RAMP[0],1,RAMP[1],2,RAMP[2],3,RAMP[3],RAMP[4]],'line-width':w(2.4,9),'line-opacity':.9}},firstSymbol);
   const el=document.createElement('div');el.className='pin';pin=new maplibregl.Marker({element:el});
   map.on('click',e=>{$('place').value='-1';setStart(proj(e.lngLat.lat,e.lngLat.lng),false)});
   $('load').hidden=true;$('place').value=String(pi);setStart(proj(PLACES[pi][2],PLACES[pi][3]),true);
