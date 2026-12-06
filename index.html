@@ -94,7 +94,7 @@ h1{font-size:24px}.big{font-size:38px}.ne{display:none}
       <label class="f">Who is walking</label>
       <div class="chips" id="pers"></div>
       <div class="row" style="margin-top:8px"><label class="f" for="v" style="margin:0">Speed</label><span id="vV"></span></div>
-      <input id="v" type="range" min="0.6" max="1.8" step="0.05" value="1.4">
+      <input id="v" type="range" min="0.6" max="1.8" step="0.05" value="1.35">
     </div>
     <label class="tog"><input type="checkbox" id="hills" checked><span>Hills slow you down<small>Uphill and steep downhill cost time, from 30 m elevation data</small></span></label>
     <label class="tog"><input type="checkbox" id="stairs" checked><span>Can use stairs<small>Off removes every stepped street and path</small></span></label>
@@ -135,9 +135,9 @@ const PLACES=[
  ['thimi','Madhyapur Thimi',27.6812,85.3876],
  ['budhanilkantha','Budhanilkantha',27.7650,85.3653],
  ['koteshwor','Koteshwor',27.6787,85.3492]];
-const PERS=[['Average',1.4,1],['Child',1.0,1],['Carrying a load',1.1,1],['Older adult',0.9,1],['Wheelchair',1.0,0]];
+const PERS=[['Average',1.35,1],['Child',1.0,1],['Carrying a load',1.1,1],['Older adult',0.9,1],['Wheelchair',1.0,0]];
 const RAMP=['#ffd23f','#f4a23a','#e4572e','#b3203e','#6b1446'];
-const st={t:15,v:1.4,p:0,hills:true,stairs:true,cross:false,start:null};
+const st={t:15,v:1.35,p:0,hills:true,stairs:true,cross:false,start:null};
 let M,G,adj,adjE,dist,comp,mainC,grid,map,pin,TI,TB,isoFC={type:'FeatureCollection',features:[]};
 
 const isDark=()=>{const t=document.documentElement.dataset.theme;return t==='dark'||(t!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches)};
