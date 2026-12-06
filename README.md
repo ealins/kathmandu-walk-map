@@ -17,4 +17,41 @@ The idea comes from Milan Janosov's [Fifteen Minutes](https://fifteen-minutes.pa
 
 `build/` downloads Overture road segments and the Copernicus elevation tile, splits roads at intersections, and stores each street piece with its length and a hill-adjusted length in each direction (Tobler's hiking function on 25 m samples). The result is `graph.bin.gz`. The page loads it and runs Dijkstra's algorithm in the browser, so nothing about where you click leaves your device.
 
-It models streets, not people: footpath quality, traffic, crowds, weather and safety are not included.
+It models streets, not people: traffic, crowds, weather and safety are not included.
+
+## Footpaths and walkability (December 2026)
+
+Kathmandu is an ancient, historic city that people come to walk through. This adds what the original map leaves out: whether the street has a footpath.
+
+**In the app**
+- **Footpath coverage:** for any start point and time, the share of main roads in reach that have a footpath, have none, or are not checked yet.
+- **Only main roads with a footpath:** a switch that leaves out trunk/primary/secondary/tertiary roads known to have no footpath, and reports how much reach you lose (for example Thamel −21%, Tundikhel −10%).
+- **Walkability grid:** 500 m squares inside the Ring Road coloured by the footpath share of nearby main roads.
+- **Walking speed:** average walker 1.33 m/s (4.8 km/h), the usual planning value (was 1.4 m/s).
+
+**Results so far** (main roads by length)
+- Inside the Ring Road: 80% of known main roads have a footpath (primary 96%, secondary 79%, trunk 77%, tertiary 69%).
+- Outside the Ring Road: 37% of the roads checked so far.
+- HERE walking routes (1,480 routes on a 500 m grid): real routes are 1.32× the straight line; 15 minutes reaches about 900 m, not 1.2 km; worst cells about 520 m.
+- 25 of 185 grid cells inside the Ring Road have under 60% footpath coverage, mostly on the north and west edge.
+
+**How the footpath data was made** (`footpath-ai/`)
+1. Untagged main roads from OpenStreetMap (Overpass).
+2. Up to 3 recent Mapillary street photos within 25 m (60 m fallback) per road.
+3. A vision model judges each photo with a strict yes/no/unsure prompt; an answer counts only when 2 photos agree.
+4. Hand vetting: 1,479 roads checked on photo review pages, 884 with a yes/no answer.
+5. Only the model's "yes on all 3 photos" is used without a person (95% agreement with hand checks). Its "no" is not used (55% agreement).
+6. Results go to a JOSM change file for a reviewed OpenStreetMap upload, and to `footpaths.json` for the app.
+
+**Models**
+- Footpath photos: NVIDIA `nemotron-3.5-super-vl` (free tier). Also tested: Llama 4 Scout on Cloudflare Workers AI (72% agreement), Nemotron Nano Omni on OpenRouter (74%), free Gemma on OpenRouter (provider too busy to answer).
+- Bigger vision models were clearly more accurate. Running them locally was not possible on a laptop without a GPU, and free hosted tiers cap requests per day, so the pipeline runs in daily batches.
+- Walking baseline: HERE Routing API v8 (pedestrian).
+
+**Tech stack:** Python (standard library only), MapLibre GL JS, Dijkstra in the browser, Overture Maps and OpenStreetMap, Mapillary, Copernicus DEM, HERE Routing, NVIDIA / Cloudflare / OpenRouter model APIs, JOSM for the OSM upload.
+
+**Contribute**
+- Check footpaths on the review pages (`footpath-ai/build_review_set.py`) and send the CSV.
+- Run the pipeline with your own free keys in `footpath-ai/keys.txt` (never committed): `python footpath-ai/run_all.py`.
+- Map footpaths directly in OpenStreetMap (`sidewalk=both/left/right/no`).
+- Data files are in `footpath-ai/data/`.

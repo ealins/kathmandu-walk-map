@@ -80,6 +80,7 @@ h1{font-size:24px}.big{font-size:38px}.ne{display:none}
         <div><b id="sFar">–</b>furthest, straight line</div>
       </div>
       <div id="sNote" style="font-size:13px;color:var(--mute);margin-top:6px"></div>
+      <div id="sFoot" style="font-size:13px;color:var(--mute);margin-top:6px"></div>
     </div>
     <div>
       <label class="f" for="place">Start from</label>
@@ -98,6 +99,8 @@ h1{font-size:24px}.big{font-size:38px}.ne{display:none}
     </div>
     <label class="tog"><input type="checkbox" id="hills" checked><span>Hills slow you down<small>Uphill and steep downhill cost time, from 30 m elevation data</small></span></label>
     <label class="tog"><input type="checkbox" id="stairs" checked><span>Can use stairs<small>Off removes every stepped street and path</small></span></label>
+    <label class="tog"><input type="checkbox" id="fp"><span>Only main roads with a footpath<small>Leaves out trunk, primary, secondary and tertiary roads known to have no footpath. Lanes and roads not yet checked stay in.</small></span></label>
+    <label class="tog"><input type="checkbox" id="gridt"><span>Show walkability grid<small>500 m squares inside the Ring Road, coloured by how many nearby main roads have a footpath: red under 60%, amber 60–89%, green 90% or more. From 1,480 HERE walking routes and the footpath data.</small></span></label>
     <label class="tog"><input type="checkbox" id="cross"><span>Wait to cross big roads<small>Adds 45 s each time you cross a highway, Ring Road or main road</small></span></label>
     <div>
       <div class="legend"></div>
@@ -109,6 +112,7 @@ h1{font-size:24px}.big{font-size:38px}.ne{display:none}
     <div class="credit">
       <p>Idea from <a href="https://fifteen-minutes.pages.dev">Fifteen Minutes</a>, Milan Janosov's walking map of Budapest (<a href="https://milanjanosov.substack.com/p/how-far-can-you-really-walk-in-15">his write-up</a>). This Kathmandu version is a separate build with its own code.</p>
       <p>Base map: <a href="https://openfreemap.org">OpenFreeMap</a>, © <a href="https://www.openmaptiles.org/">OpenMapTiles</a>, data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors. Walking network: OpenStreetMap via <a href="https://overturemaps.org">Overture Maps</a> (ODbL). Drawn with the open-source <a href="https://maplibre.org">MapLibre GL JS</a>. Elevation: Copernicus DEM GLO-30 © DLR e.V. 2010–2014 and © Airbus 2014–2018, provided under COPERNICUS by the EU and ESA.</p>
+      <p>Footpaths: OpenStreetMap sidewalk tags, plus main roads checked by hand on Mapillary street photos, plus roads where an AI model saw a footpath in all three photos (right 95% of the time in hand checks). The model's “no footpath” answers are not used.</p>
       <p>A model of streets, not of people: traffic, crowds, weather and safety are not included. Routing runs in your browser.</p>
     </div>
   </aside>
@@ -137,7 +141,8 @@ const PLACES=[
  ['koteshwor','Koteshwor',27.6787,85.3492]];
 const PERS=[['Average',1.33,1],['Child',1.0,1],['Carrying a load',1.1,1],['Older adult',0.9,1],['Wheelchair',1.0,0]];
 const RAMP=['#ffd23f','#f4a23a','#e4572e','#b3203e','#6b1446'];
-const st={t:15,v:1.33,p:0,hills:true,stairs:true,cross:false,start:null};
+const st={t:15,v:1.33,p:0,hills:true,stairs:true,cross:false,fp:false,grid:false,start:null};
+let FPe=null;
 let M,G,adj,adjE,dist,comp,mainC,grid,map,pin,TI,TB,isoFC={type:'FeatureCollection',features:[]};
 
 const isDark=()=>{const t=document.documentElement.dataset.theme;return t==='dark'||(t!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches)};
@@ -159,12 +164,14 @@ async function load(){
   map.touchZoomRotate.disableRotation();
   const mapReady=new Promise(r=>map.once('style.load',r));
   parse((await gunzip(await getBytes('graph.bin.gz'))).buffer);
+  try{const fr=await fetch('footpaths.json');if(fr.ok)matchFoot((await fr.json()).w)}catch(err){console.warn('footpaths',err)}
   await mapReady;
   window.walkMap=map;
   for(const l of map.getStyle().layers){if(l.type==='fill-extrusion')map.setLayoutProperty(l.id,'visibility','none');if(l.type==='fill'&&/building/.test(l.id))map.setLayerZoomRange(l.id,l.minzoom||13,24)}
   map.on('styleimagemissing',e=>{const c=document.createElement('canvas');c.width=c.height=12;const x=c.getContext('2d');x.fillStyle='#7d6f62';x.beginPath();x.arc(6,6,4,0,7);x.fill();if(!map.hasImage(e.id))map.addImage(e.id,x.getImageData(0,0,12,12))});
   const firstSymbol=(map.getStyle().layers.find(l=>l.type==='symbol')||{}).id;
   const w=(a,b)=>['interpolate',['exponential',1.6],['zoom'],11,a,18,b];
+  map.addSource('grid',{type:'geojson',data:'walk_grid.geojson'});map.addLayer({id:'grid',type:'fill',source:'grid',layout:{visibility:st.grid?'visible':'none'},paint:{'fill-color':['case',['<',['get','f'],0],'#9aa1ad',['<',['get','f'],0.6],'#d7301f',['<',['get','f'],0.9],'#f4a23a','#1a9850'],'fill-opacity':0.32,'fill-outline-color':'rgba(0,0,0,0.12)'}},(map.getStyle().layers.find(l=>l.type==='symbol')||{}).id);
   map.addSource('iso',{type:'geojson',data:isoFC});
   map.addLayer({id:'isoc',type:'line',source:'iso',layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':'#ffffff','line-width':w(3.6,14),'line-opacity':.85}},firstSymbol);
   map.addLayer({id:'iso',type:'line',source:'iso',layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':['match',['get','b'],0,RAMP[0],1,RAMP[1],2,RAMP[2],3,RAMP[3],RAMP[4]],'line-width':w(2.4,9),'line-opacity':.9}},firstSymbol);
@@ -206,26 +213,53 @@ function nearest(x,y){
   for(let r=1;r<8&&best<0;r++)for(let i=cx-r;i<=cx+r;i++)for(let j=cy-r;j<=cy+r;j++){const a=grid.get(i+','+j);if(!a)continue;for(const n of a){const d=(G.xy[2*n]-x)**2+(G.xy[2*n+1]-y)**2;if(d<bd){bd=d;best=n}}}
   return best;
 }
-function edgeTime(e,fwd){const c=G.cls[e];if(c===6&&!st.stairs)return Infinity;let L=st.hills?(fwd?G.fw[e]:G.bw[e]):G.len[e];if(c===6)L*=1.6;return L/st.v}
+function matchFoot(W){
+  const C=40,sg=new Map(),S=[];
+  for(const w of W){const s=w[0];for(let i=1;i+3<w.length;i+=2){const id=S.length;S.push([w[i],w[i+1],w[i+2],w[i+3],s]);
+    const x0=Math.floor(Math.min(w[i],w[i+2])/C),x1=Math.floor(Math.max(w[i],w[i+2])/C),y0=Math.floor(Math.min(w[i+1],w[i+3])/C),y1=Math.floor(Math.max(w[i+1],w[i+3])/C);
+    for(let a=x0;a<=x1;a++)for(let b=y0;b<=y1;b++){const k=a+','+b;(sg.get(k)||sg.set(k,[]).get(k)).push(id)}}}
+  FPe=new Uint8Array(G.nE);
+  for(let e=0;e<G.nE;e++){if(G.cls[e]>2)continue;const p=edgePts(e),n=p.length/2;if(n<2)continue;
+    const h=Math.floor((n-1)/2);const mx=(p[2*h]+p[2*h+2])/2,my=(p[2*h+1]+p[2*h+3])/2;let dx=p[2*n-2]-p[0],dy=p[2*n-1]-p[1];const dl=Math.hypot(dx,dy);if(dl<1)continue;dx/=dl;dy/=dl;
+    const cx=Math.floor(mx/C),cy=Math.floor(my/C);let best=0,bd=15;
+    for(let a=cx-1;a<=cx+1;a++)for(let b=cy-1;b<=cy+1;b++){const L=sg.get(a+','+b);if(!L)continue;for(const id of L){const q=S[id];
+      const vx=q[2]-q[0],vy=q[3]-q[1],vl=Math.hypot(vx,vy);if(vl<0.5)continue;if(Math.abs((vx*dx+vy*dy)/vl)<0.8)continue;
+      const t=Math.max(0,Math.min(1,((mx-q[0])*vx+(my-q[1])*vy)/(vl*vl)));const d=Math.hypot(mx-q[0]-t*vx,my-q[1]-t*vy);if(d<bd){bd=d;best=q[4]}}}
+    FPe[e]=best}
+}
+function footNote(fk,km,baseKm){
+  const el=$('sFoot');if(!FPe){el.textContent='';return}
+  const tot=fk[1]+fk[2]+fk[3];const pc=x=>tot?Math.round(100*x/tot):0;
+  let t=tot?'Main roads in reach: '+(tot/1000).toFixed(1)+' km. Footpath '+pc(fk[1])+'%, no footpath '+pc(fk[2])+'%, not checked yet '+pc(fk[3])+'%.':'No main roads in reach.';
+  if(baseKm>0&&km<1){el.textContent=t+' Every way out of this point uses a main road without a footpath for more than 200 m.';return}
+  if(baseKm>0){const loss=Math.round(100*(1-km/baseKm));t+=' Using only main roads with a footpath, you reach '+(km/1000).toFixed(1)+' km of streets instead of '+(baseKm/1000).toFixed(1)+' km ('+(loss>0?'−'+loss+'%':'no loss')+').'}
+  el.textContent=t}
+function edgeTime(e,fwd,k){const c=G.cls[e];if(c===6&&!st.stairs)return Infinity;if(st.fp&&FPe&&FPe[e]===2&&!(k<150))return Infinity;let L=st.hills?(fwd?G.fw[e]:G.bw[e]):G.len[e];if(c===6)L*=1.6;return L/st.v}
 let animId=0;
-function run(){
-  if(st.start==null||!map)return;
-  const T=st.t*60,n=G.nN;dist.fill(Infinity);const via=new Uint8Array(n);
+function dij(T){
+  const n=G.nN;dist.fill(Infinity);const via=new Uint8Array(n);
   const hk=new Float64Array(n*4+16),hn=new Int32Array(n*4+16);let hs=0;
   const push=(k,v)=>{let i=hs++;while(i>0){const p=(i-1)>>1;if(hk[p]<=k)break;hk[i]=hk[p];hn[i]=hn[p];i=p}hk[i]=k;hn[i]=v};
   const pop=()=>{const v=hn[0],k=hk[--hs],x=hn[hs];let i=0;for(;;){let c=2*i+1;if(c>=hs)break;if(c+1<hs&&hk[c+1]<hk[c])c++;if(hk[c]>=k)break;hk[i]=hk[c];hn[i]=hn[c];i=c}hk[i]=k;hn[i]=x;return v};
   dist[st.start]=0;push(0,st.start);
   while(hs){const k=hk[0],u=pop();if(k>dist[u])continue;
     for(let j=adj[u];j<adj[u+1];j++){const a=adjE[j],e=Math.abs(a)-1,f=a>0,m=f?G.ev[e]:G.eu[e];
-      let w=edgeTime(e,f);if(w===Infinity)continue;const major=G.cls[e]<=1;
+      let w=edgeTime(e,f,k);if(w===Infinity)continue;const major=G.cls[e]<=1;
       if(st.cross&&G.maj[u]&&!major&&via[u]===2)w+=45;
       const d=k+w;if(d<dist[m]&&d<=T*1.5){dist[m]=d;via[m]=major?1:2;push(d,m)}}}
-  const B=5,feats=[];let km=0,far=0;const sx=G.xy[2*st.start],sy=G.xy[2*st.start+1];
+}
+function kmOf(T){let km=0;for(let e=0;e<G.nE;e++){const du=dist[G.eu[e]],dv=dist[G.ev[e]];if(du>T&&dv>T)continue;const tf=edgeTime(e,true),tb=edgeTime(e,false);if(tf===Infinity)continue;const a=du<T?Math.min(1,(T-du)/tf):0,b=dv<T?Math.min(1,(T-dv)/tb):0;km+=Math.min(1,a+b)*G.len[e]}return km}
+function run(){
+  if(st.start==null||!map)return;
+  const T=st.t*60,n=G.nN;let baseKm=-1;if(st.fp&&FPe){st.fp=false;dij(T);baseKm=kmOf(T);st.fp=true}dij(T);
+  const B=5,feats=[];let km=0,far=0;const fk=[0,0,0,0];const sx=G.xy[2*st.start],sy=G.xy[2*st.start+1];
   for(let e=0;e<G.nE;e++){const u=G.eu[e],v=G.ev[e],du=dist[u],dv=dist[v];if(du>T&&dv>T)continue;
     const tf=edgeTime(e,true),tb=edgeTime(e,false);if(tf===Infinity)continue;
     const a=du<T?Math.min(1,(T-du)/tf):0,b=dv<T?Math.min(1,(T-dv)/tb):0;const mid=Math.min(du+tf/2,dv+tb/2,T);
     const bi=Math.min(B-1,Math.floor(mid/T*B));const add=c=>feats.push({type:'Feature',properties:{b:bi},geometry:{type:'LineString',coordinates:c}});
+    if(FPe&&FPe[e])fk[FPe[e]]+=Math.min(1,a+b)*G.len[e];
     if(a+b>=1){add(edgeCoords(e,0,1));km+=G.len[e]}else{if(a>0)add(edgeCoords(e,0,a));if(b>0)add(edgeCoords(e,1-b,1));km+=(a+b)*G.len[e]}}
+  footNote(fk,km,baseKm);
   const sec=new Float64Array(16);
   for(let i=0;i<n;i++)if(dist[i]<=T){const dx=G.xy[2*i]-sx,dy=G.xy[2*i+1]-sy,d=Math.hypot(dx,dy);if(d>far)far=d;const k=((Math.round(Math.atan2(dy,dx)/(Math.PI/8))%16)+16)%16;if(d>sec[k])sec[k]=d}
   const avg=sec.reduce((p,q)=>p+q,0)/16,circ=st.v*T;
@@ -248,7 +282,7 @@ function ui(){
   $('pers').onclick=e=>{const b=e.target.closest('button');if(!b)return;const p=PERS[+b.dataset.i];st.p=+b.dataset.i;st.v=p[1];$('v').value=p[1];st.stairs=!!p[2];$('stairs').checked=st.stairs;sync();run()};
   $('t').oninput=e=>{st.t=+e.target.value;sync();run()};
   $('v').oninput=e=>{st.v=+e.target.value;st.p=-1;sync();run()};
-  $('hills').onchange=e=>{st.hills=e.target.checked;run()};$('stairs').onchange=e=>{st.stairs=e.target.checked;run()};$('cross').onchange=e=>{st.cross=e.target.checked;run()};
+  $('hills').onchange=e=>{st.hills=e.target.checked;run()};$('stairs').onchange=e=>{st.stairs=e.target.checked;run()};$('cross').onchange=e=>{st.cross=e.target.checked;run()};$('fp').onchange=e=>{st.fp=e.target.checked;run()};$('gridt').onchange=e=>{st.grid=e.target.checked;if(map&&map.getLayer('grid'))map.setLayoutProperty('grid','visibility',st.grid?'visible':'none')};
   $('zin').onclick=()=>map&&map.zoomIn();$('zout').onclick=()=>map&&map.zoomOut();
   sync();
 }

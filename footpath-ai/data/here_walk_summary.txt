@@ -1,0 +1,6 @@
+Routes measured: 1480 at 185 points inside the Ring Road (HERE pedestrian, speed 1.33 m/s)
+Detour (walking distance / straight line): median 1.32, 25% 1.23, 75% 1.47, worst 10% above 1.66
+Out vs back difference: median 0.00
+Effective straight-line speed at 4.8 km/h walking: 3.6 km/h
+15 minutes really reaches (straight line): median 907 m, 25% of places only 814 m
+Suggested baseline for the 15-minute map: walk 4.8 km/h along streets, or a straight-line radius of 907 m where no routing is used.

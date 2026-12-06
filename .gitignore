@@ -1,0 +1,6 @@
+keys.txt
+**/keys.txt
+cache*.json
+here_cache.json
+*.log
+*.lock
