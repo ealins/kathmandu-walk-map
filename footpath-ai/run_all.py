@@ -67,7 +67,7 @@ def run_batch(name, ids):
 
 
 def rebuild():
-    for cmd in (['make_auto_yes.py'], ['make_josm_file.py', 'confirmed_all.json:you', 'auto_yes.json:model'],
+    for cmd in (['make_auto_yes.py'], ['make_josm_file.py', 'confirmed_all.json:you'],
                 ['make_ai_predictions.py']):
         p = subprocess.run([sys.executable, '-I'] + cmd, capture_output=True, text=True, encoding='utf-8', errors='replace')
         log(' '.join(cmd) + ': ' + (p.stdout.strip().splitlines() or ['(no output)'])[0][:150])

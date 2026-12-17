@@ -10,6 +10,7 @@ import xml.etree.ElementTree as ET
 SRCS = [a.split(':') for a in sys.argv[1:]] or [['confirmed_all.json', 'you']]
 OUT = 'footpath_edits_for_josm.osm'
 TAG = {'yes': 'yes', 'no': 'no'}  # sidewalk=yes / sidewalk=no, as agreed
+OUR_CHANGESETS = {'193124521', '193261638'}
 SIDEWALK_KEYS = ('sidewalk', 'sidewalk:both', 'sidewalk:left', 'sidewalk:right')
 UA = {'User-Agent': 'kathmandu-walk-map-footpath-check/1.0'}
 
@@ -56,6 +57,19 @@ for wid in ids:
         continue
     tags = {t.get('k'): t.get('v') for t in w.findall('tag')}
     have = {k: tags[k] for k in SIDEWALK_KEYS if k in tags}
+    # Our own earlier upload (changeset 193124521) put a model 'yes' here and you now say otherwise: correct it.
+    if (have and w.get('changeset') in OUR_CHANGESETS and origin[wid] == 'you'
+            and set(have) == {'sidewalk'} and have['sidewalk'] != TAG[answers[wid]]):
+        for t in w.findall('tag'):
+            if t.get('k') == 'sidewalk':
+                t.set('v', TAG[answers[wid]])
+        w.set('action', 'modify')
+        for attr in ('timestamp', 'changeset', 'user', 'uid'):
+            w.attrib.pop(attr, None)
+        osm.append(w)
+        log.append([wid, origin[wid], answers[wid], f'corrected sidewalk={have["sidewalk"]} -> {TAG[answers[wid]]} (way version {w.get("version")})'])
+        changed += 1
+        continue
     if have:
         log.append([wid, origin[wid], answers[wid], 'skipped: already tagged ' + ' '.join(f'{k}={v}' for k, v in have.items())])
         skipped += 1

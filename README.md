@@ -31,7 +31,7 @@ Kathmandu is an ancient, historic city that people come to walk through. This ad
 
 **Results so far** (main roads by length)
 - Inside the Ring Road: 80% of known main roads have a footpath (primary 96%, secondary 79%, trunk 77%, tertiary 69%).
-- Outside the Ring Road: 37% of the roads checked so far.
+- Outside the Ring Road: 32% of known main-road length has a footpath.
 - HERE walking routes (1,480 routes on a 500 m grid): real routes are 1.32× the straight line; 15 minutes reaches about 900 m, not 1.2 km; worst cells about 520 m.
 - 25 of 185 grid cells inside the Ring Road have under 60% footpath coverage, mostly on the north and west edge.
 
@@ -39,9 +39,9 @@ Kathmandu is an ancient, historic city that people come to walk through. This ad
 1. Untagged main roads from OpenStreetMap (Overpass).
 2. Up to 3 recent Mapillary street photos within 25 m (60 m fallback) per road.
 3. A vision model judges each photo with a strict yes/no/unsure prompt; an answer counts only when 2 photos agree.
-4. Hand vetting: 1,479 roads checked on photo review pages, 884 with a yes/no answer.
-5. Only the model's "yes on all 3 photos" is used without a person (95% agreement with hand checks). Its "no" is not used (55% agreement).
-6. Results go to a JOSM change file for a reviewed OpenStreetMap upload, and to `footpaths.json` for the app.
+4. Hand vetting: 2,030 roads checked on photo review pages, 1,183 with a yes/no answer.
+5. The model's "yes on all 3 photos" agreed with hand checks 95% of the time inside the Ring Road but only 69% outside, so model-only tags are no longer uploaded. Its "no" was never used (55% agreement).
+6. Results are in OpenStreetMap: changesets [193124521](https://www.openstreetmap.org/changeset/193124521) (947 roads) and [193261638](https://www.openstreetmap.org/changeset/193261638) (262 roads, incl. 17 corrections). Discussion: [OSM forum, Nepal](https://community.openstreetmap.org/t/151287). `footpaths.json` for the app is rebuilt from OSM.
 
 **Models**
 - Footpath photos: NVIDIA `nemotron-3.5-super-vl` (free tier). Also tested: Llama 4 Scout on Cloudflare Workers AI (72% agreement), Nemotron Nano Omni on OpenRouter (74%), free Gemma on OpenRouter (provider too busy to answer).

@@ -4,3 +4,4 @@ cache*.json
 here_cache.json
 *.log
 *.lock
+osm_token.json
